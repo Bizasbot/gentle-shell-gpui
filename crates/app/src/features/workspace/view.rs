@@ -1085,6 +1085,7 @@ mod tests {
             crate::shared::backdrop::init(cx);
             crate::features::browser::init(cx);
             crate::features::app_update::init(cx);
+            crate::features::ecosystem_updates::ui::init(cx);
             crate::features::hydration::init(cx);
             cx.set_global(PaneFactories::default());
         });
