@@ -16,7 +16,7 @@ use gpui_kit::prelude::FluentBuilder;
 use gpui_kit::*;
 
 use super::Snapshot;
-use crate::features::app_update::{self, SourceState};
+use crate::features::app_update;
 use crate::shared::ui;
 
 struct Ecosystem(Entity<Radar>);
@@ -168,7 +168,6 @@ impl Radar {
 
     fn updater_busy(cx: &App) -> bool {
         app_update::status(cx).busy()
-            || matches!(app_update::source_state(cx), SourceState::Building { .. })
     }
 
     fn run(&mut self, steps: Vec<Step>, undo: Option<Component>, cx: &mut Context<Self>) {
@@ -260,7 +259,7 @@ impl Radar {
                 this.awaiting_gpui = gpui;
                 // Results remain on screen. Only the explicit GPUI action below
                 // may install/restart (or rebuild a source working tree).
-                if gpui && !app_update::is_source_build(cx) && !app_update::status(cx).busy() {
+                if gpui && !app_update::status(cx).busy() {
                     app_update::check(true, cx);
                 }
                 cx.notify();
@@ -272,9 +271,7 @@ impl Radar {
         if self.busy {
             return;
         }
-        if app_update::is_source_build(cx) {
-            app_update::rebuild_source(cx);
-        } else if matches!(app_update::status(cx), app_update::Status::Ready { .. }) {
+        if matches!(app_update::status(cx), app_update::Status::Ready { .. }) {
             app_update::restart(cx);
         } else if app_update::status(cx).installable().is_some() {
             app_update::install(cx);
@@ -461,13 +458,11 @@ fn gpui_action_busy(cx: &App) -> bool {
         app_update::Status::Checking
             | app_update::Status::Downloading { .. }
             | app_update::Status::Installing(_)
-    ) || matches!(app_update::source_state(cx), SourceState::Building { .. })
+    )
 }
 
 fn gpui_action(cx: &App) -> &'static str {
-    if app_update::is_source_build(cx) {
-        "Reconstruir y reiniciar"
-    } else if matches!(app_update::status(cx), app_update::Status::Ready { .. }) {
+    if matches!(app_update::status(cx), app_update::Status::Ready { .. }) {
         "Reiniciar GPUI"
     } else if app_update::status(cx).installable().is_some() {
         "Actualizar GPUI"
@@ -477,13 +472,6 @@ fn gpui_action(cx: &App) -> &'static str {
 }
 
 fn gpui_status(cx: &App) -> String {
-    if app_update::is_source_build(cx) {
-        return match app_update::source_state(cx) {
-            SourceState::Idle => "GPUI: compilación local; se reconstruye tu árbol de trabajo, no se instala una release.".into(),
-            SourceState::Building { line } => format!("Reconstruyendo GPUI: {line}"),
-            SourceState::Failed(error) => format!("Falló la reconstrucción de GPUI: {error}"),
-        };
-    }
     match app_update::status(cx) {
         app_update::Status::Checking => "GPUI: buscando versión…".into(),
         app_update::Status::Available(release) => format!("GPUI {} disponible", release.version),
